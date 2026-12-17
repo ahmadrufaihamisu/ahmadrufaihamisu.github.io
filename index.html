@@ -80,12 +80,18 @@ I enjoy solving problems, creating projects, and making a positive impact in my 
 <!-- Section 4 -->
 <section>
 <h2>Leave a Message</h2>
-<form>
-<input type="text" placeholder="First Name" required>
-<input type="text" placeholder="Last Name" required>
-<input type="email" placeholder="Email" required>
-<textarea placeholder="Write your message here..." rows="5"></textarea>
-<button type="submit">Submit</button>
+<form action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
+  
+  <input type="text" name="first_name" placeholder="First Name" required>
+  
+  <input type="text" name="last_name" placeholder="Last Name" required>
+  
+  <input type="email" name="email" placeholder="Email" required>
+  
+  <textarea name="message" placeholder="Write your message here..." rows="5" required></textarea>
+  
+  <button type="submit">Submit</button>
+  
 </form>
 </section>
 
@@ -101,4 +107,4 @@ Website: <a href="https://www.ahmadrufaihamisu.com" target="_blank">Visit My Web
 </section>
 
 </body>
-</html>
+</html>"
