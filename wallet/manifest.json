@@ -1,0 +1,17 @@
+{
+  "name": "ARH Wallet",
+  "short_name": "ARH Wallet",
+  "description": "ARH Wallet application",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f5f5",
+  "theme_color": "yellowgreen",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "arh.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
