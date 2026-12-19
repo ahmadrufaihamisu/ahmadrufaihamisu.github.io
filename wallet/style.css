@@ -1,0 +1,193 @@
+/* ==================== GENERAL ==================== */
+
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  background: #f5f5f5;
+}
+
+.hidden {
+  display: none !important;
+}
+
+
+/* ==================== HEADER ==================== */
+
+.header {
+  background: yellowgreen;
+  color: white;
+  padding: 15px;
+  text-align: center;
+}
+
+.header h2 {
+  margin: 0;
+}
+
+.app-name {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+
+/* ==================== LOGO ==================== */
+
+.logo-container {
+  text-align: center;
+  padding: 10px;
+}
+
+.logo-container img {
+  width: 100px;
+  border-radius: 100%;
+}
+
+
+/* ==================== CARD ==================== */
+
+.card {
+  background: white;
+  margin: 15px;
+  padding: 20px;
+  border-radius: 10px;
+}
+
+
+/* ==================== BUTTON ==================== */
+
+.btn {
+  padding: 10px;
+  width: 100%;
+  background: greenyellow;
+  border: none;
+  border-radius: 5px;
+  margin-top: 10px;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.btn:hover {
+  opacity: 0.9;
+}
+
+
+/* ==================== INPUTS ==================== */
+
+input,
+select {
+  width: 100%;
+  padding: 10px;
+  margin: 5px 0;
+  box-sizing: border-box;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+}
+
+
+/* ==================== LINKS ==================== */
+
+.link {
+  color: blue;
+  text-align: center;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+
+/* ==================== SMALL TEXT ==================== */
+
+.small {
+  font-size: 14px;
+  color: #555;
+}
+
+
+/* ==================== BALANCE ==================== */
+
+.balance {
+  font-size: 24px;
+  color: black;
+  font-weight: bold;
+}
+
+.balance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.balance-toggle {
+  border: none;
+  background: none;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+
+/* ==================== SETTINGS ==================== */
+
+.wallet-header {
+  position: relative;
+}
+
+.settings-btn {
+  position: absolute;
+  right: 15px;
+  top: 15px;
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.settings-menu {
+  background: white;
+  margin: 15px;
+  padding: 15px;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.settings-menu h3 {
+  margin-top: 0;
+}
+
+
+/* ==================== TRANSACTIONS ==================== */
+
+.tx {
+  border-bottom: 1px solid #ddd;
+  padding: 10px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+
+/* ==================== RECEIPT ==================== */
+
+.receipt-box {
+  white-space: pre-wrap;
+  background: #fafafa;
+  border: 1px solid #e3e3e3;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+
+/* ==================== PROFILE ==================== */
+
+.profile-box {
+  line-height: 1.8;
+  background: #f9f9f9;
+  padding: 15px;
+  border-radius: 8px;
+}
+
+
+/* ==================== BACK BUTTON ==================== */
+
+.back-btn {
+  background: #ddd;
+  color: #222;
+}
