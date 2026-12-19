@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARH Wallet</title>
+
+    <!-- CSS FILE -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- ==================== LOGO ==================== -->
+    <header>
+        <div class="logo-container">
+            <img src="IMG.jpg" alt="ARH Wallet">
+        </div>
+    </header>
+
+
+    <!-- ==================== SIGN UP / LOGIN ==================== -->
+    <div id="auth">
+
+        <div class="header">
+            <div class="app-name">ARH Wallet</div>
+
+            <h2 id="authTitle">Sign Up</h2>
+        </div>
+
+        <div class="card">
+
+            <input
+                id="nameInput"
+                placeholder="Full Name"
+            >
+
+            <input
+                id="phoneInput"
+                placeholder="Phone Number (Account No)"
+            >
+
+            <input
+                id="passwordInput"
+                type="password"
+                placeholder="Password"
+            >
+
+            <button class="btn" id="authBtn">
+                Continue
+            </button>
+
+            <div class="link" id="switchText">
+                Already have account? Login
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ==================== WALLET ==================== -->
+    <div id="wallet" class="hidden">
+
+        <!-- WALLET HEADER -->
+        <div class="header wallet-header">
+
+            <button
+                class="settings-btn"
+                onclick="toggleSettings()"
+                title="Settings"
+            >
+                ⚙️
+            </button>
+
+            <h2>ARH Wallet</h2>
+
+            <div class="small" id="topProfile"></div>
+
+        </div>
+
+
+        <!-- ==================== SETTINGS ==================== -->
+        <div id="settingsMenu" class="settings-menu hidden">
+
+            <h3>⚙️ Settings</h3>
+
+            <button
+                class="btn"
+                onclick="show('profile'); closeSettings();"
+            >
+                👤 Profile
+            </button>
+
+            <button
+                class="btn"
+                onclick="changeTransactionPin()"
+            >
+                🔑 Change Transaction PIN
+            </button>
+
+            <button
+                class="btn"
+                onclick="changeLoginPassword()"
+            >
+                🔐 Change Login Password
+            </button>
+
+            <button
+                class="btn"
+                onclick="logout()"
+            >
+                🚪 Logout
+            </button>
+
+        </div>
+
+
+        <!-- ==================== BALANCE ==================== -->
+        <div class="card">
+
+            <p>Balance</p>
+
+            <div class="balance-row">
+
+                <div class="balance" id="balance">
+                    ₦2500.00
+                </div>
+
+                <button
+                    onclick="toggleBalance()"
+                    class="balance-toggle"
+                    id="balanceToggle"
+                >
+                    👀
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <!-- ==================== MAIN MENU ==================== -->
+        <div class="card">
+
+            <button
+                class="btn"
+                onclick="show('deposit')"
+            >
+                Add Money
+            </button>
+
+            <button
+                class="btn"
+                onclick="show('send')"
+            >
+                Send Money
+            </button>
+
+            <button
+                class="btn"
+                onclick="show('airtime')"
+            >
+                Recharge Airtime
+            </button>
+
+            <button
+                class="btn"
+                onclick="show('electricity')"
+            >
+                Electricity / TV
+            </button>
+
+            <button
+                class="btn"
+                onclick="show('history')"
+            >
+                Transaction History
+            </button>
+
+            <button
+                class="btn"
+                onclick="show('profile')"
+            >
+                Profile
+            </button>
+
+            <button
+                class="btn"
+                onclick="logout()"
+            >
+                Logout
+            </button>
+
+        </div>
+
+
+        <!-- ==================== ADD MONEY ==================== -->
+        <div id="deposit" class="card hidden">
+
+            <h3>Add Money</h3>
+
+            <input
+                id="sender"
+                placeholder="Sender Name"
+            >
+
+            <input
+                id="depAmount"
+                type="number"
+                placeholder="Amount"
+            >
+
+            <input
+                id="reference"
+                placeholder="Payment Reference"
+            >
+
+            <button
+                class="btn"
+                onclick="deposit()"
+            >
+                Add Money
+            </button>
+
+            <button
+                class="btn back-btn"
+                onclick="backHome()"
+            >
+                Back
+            </button>
+
+        </div>
+
+
+        <!-- ==================== SEND MONEY ==================== -->
+        <div id="send" class="card hidden">
+
+            <h3>Send Money</h3>
+
+            <select id="bankSelect">
+
+                <option value="">
+                    Select Bank
+                </option>
+
+                <option>Access Bank</option>
+                <option>GTBank</option>
+                <option>UBA</option>
+                <option>First Bank</option>
+                <option>Zenith Bank</option>
+                <option>OPay</option>
+                <option>PalmPay</option>
+
+            </select>
+
+            <input
+                id="toPhone"
+                placeholder="Receiver Account / Phone Number"
+            >
+
+            <input
+                id="amount"
+                type="number"
+                placeholder="Amount"
+            >
+
+            <button
+                class="btn"
+                onclick="sendMoney()"
+            >
+                Send Money
+            </button>
+
+            <button
+                class="btn back-btn"
+                onclick="backHome()"
+            >
+                Back
+            </button>
+
+        </div>
+
+
+        <!-- ==================== AIRTIME ==================== -->
+        <div id="airtime" class="card hidden">
+
+            <h3>Recharge Airtime</h3>
+
+            <select id="network">
+
+                <option value="">
+                    Select Network
+                </option>
+
+                <option>Airtel</option>
+                <option>MTN</option>
+                <option>Glo</option>
+                <option>9mobile</option>
+
+            </select>
+
+            <input
+                id="airtimePhone"
+                placeholder="Phone Number"
+            >
+
+            <input
+                id="airtimeAmount"
+                type="number"
+                placeholder="Amount"
+            >
+
+            <button
+                class="btn"
+                onclick="buyAirtime()"
+            >
+                Buy Airtime
+            </button>
+
+            <button
+                class="btn back-btn"
+                onclick="backHome()"
+            >
+                Back
+            </button>
+
+        </div>
+
+
+        <!-- ==================== ELECTRICITY / TV ==================== -->
+        <div id="electricity" class="card hidden">
+
+            <h3>Electricity / TV</h3>
+
+            <select id="billType">
+
+                <option value="">
+                    Select Service
+                </option>
+
+                <option>Electricity</option>
+                <option>TV Subscription</option>
+
+            </select>
+
+            <input
+                id="meter"
+                placeholder="Meter / Smart Card Number"
+            >
+
+            <input
+                id="billAmount"
+                type="number"
+                placeholder="Amount"
+            >
+
+            <button
+                class="btn"
+                onclick="payBill()"
+            >
+                Pay Bill
+            </button>
+
+            <button
+                class="btn back-btn"
+                onclick="backHome()"
+            >
+                Back
+            </button>
+
+        </div>
+
+
+        <!-- ==================== HISTORY ==================== -->
+        <div id="history" class="card hidden">
+
+            <h3>Transaction History</h3>
+
+            <div id="txList"></div>
+
+            <div
+                id="receiptArea"
+                class="hidden"
+            >
+
+                <h3>Receipt</h3>
+
+                <div
+                    id="receiptText"
+                    class="receipt-box"
+                ></div>
+
+                <button
+                    class="btn"
+                    onclick="downloadReceipt()"
+                >
+                    Download Receipt
+                </button>
+
+            </div>
+
+            <button
+                class="btn back-btn"
+                onclick="backHome()"
+            >
+                Back
+            </button>
+
+        </div>
+
+
+        <!-- ==================== PROFILE ==================== -->
+        <div id="profile" class="card hidden">
+
+            <h3>👤 My Profile</h3>
+
+            <div
+                id="profileInfo"
+                class="profile-box"
+            ></div>
+
+            <button
+                class="btn"
+                onclick="changeTransactionPin()"
+            >
+                🔑 Change Transaction PIN
+            </button>
+
+            <button
+                class="btn"
+                onclick="changeLoginPassword()"
+            >
+                🔐 Change Login Password
+            </button>
+
+            <button
+                class="btn back-btn"
+                onclick="backHome()"
+            >
+                Back
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- JAVASCRIPT FILE -->
+    <script src="script.js"></script>
+
+</body>
+</html>
