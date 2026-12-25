@@ -1,125 +1,97 @@
-/* =====================================================
-   ARH WALLET JAVASCRIPT
-   ===================================================== */
+// ======================================================
+// ARH WALLET - FIREBASE VERSION
+// ======================================================
+
+import {
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    signOut,
+    onAuthStateChanged,
+    updatePassword,
+    reauthenticateWithCredential,
+    EmailAuthProvider
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
+
+import {
+    doc,
+    setDoc,
+    getDoc,
+    updateDoc,
+    collection,
+    addDoc,
+    query,
+    where,
+    getDocs,
+    orderBy,
+    serverTimestamp,
+    runTransaction
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
+
+// Firebase objects created in index.html
+const firebaseAuth = window.firebaseAuth;
+const db = window.firebaseDB;
 
 
-/* ==================== ELEMENTS ==================== */
+// ======================================================
+// ELEMENTS
+// ======================================================
 
 const auth = document.getElementById("auth");
-
 const wallet = document.getElementById("wallet");
+const authTitle = document.getElementById("authTitle");
+const switchText = document.getElementById("switchText");
+const authBtn = document.getElementById("authBtn");
 
-const authTitle =
-    document.getElementById("authTitle");
+const nameInput = document.getElementById("nameInput");
+const emailInput = document.getElementById("emailInput");
+const phoneInput = document.getElementById("phoneInput");
+const passwordInput = document.getElementById("passwordInput");
 
-const switchText =
-    document.getElementById("switchText");
+const topProfile = document.getElementById("topProfile");
+const balanceEl = document.getElementById("balance");
+const txList = document.getElementById("txList");
+const profileInfo = document.getElementById("profileInfo");
 
-const authBtn =
-    document.getElementById("authBtn");
+const receiptArea = document.getElementById("receiptArea");
+const receiptText = document.getElementById("receiptText");
 
-const nameInput =
-    document.getElementById("nameInput");
-
-const phoneInput =
-    document.getElementById("phoneInput");
-
-const passwordInput =
-    document.getElementById("passwordInput");
-
-const topProfile =
-    document.getElementById("topProfile");
-
-const balanceEl =
-    document.getElementById("balance");
-
-const txList =
-    document.getElementById("txList");
-
-const profileInfo =
-    document.getElementById("profileInfo");
-
-const receiptArea =
-    document.getElementById("receiptArea");
-
-const receiptText =
-    document.getElementById("receiptText");
-
-const settingsMenu =
-    document.getElementById("settingsMenu");
+const settingsMenu = document.getElementById("settingsMenu");
 
 
-/* ==================== VARIABLES ==================== */
+// ======================================================
+// VARIABLES
+// ======================================================
 
 let mode = "signup";
-
 let currentUser = null;
-
 let currentReceipt = null;
-
 let balanceVisible = true;
 
 
-/* ==================== GET USERS ==================== */
+// ======================================================
+// CHECK FIREBASE
+// ======================================================
 
-function getUsers() {
-
-    try {
-
-        return JSON.parse(
-            localStorage.getItem("users")
-        ) || [];
-
-    } catch (error) {
-
-        return [];
-
-    }
-
+if (!firebaseAuth || !db) {
+    console.error("Firebase was not initialized correctly.");
+    alert("Firebase connection error. Please check your Firebase setup.");
 }
 
 
-/* ==================== SAVE USER ==================== */
+// ======================================================
+// NORMALIZE PHONE NUMBER
+// ======================================================
 
-function save() {
-
-    if (!currentUser) {
-        return;
-    }
-
-    let users = getUsers();
-
-    users = users.map(function(user) {
-
-        if (
-            String(user.phone) ===
-            String(currentUser.phone)
-        ) {
-
-            return currentUser;
-
-        }
-
-        return user;
-
-    });
-
-    localStorage.setItem(
-        "users",
-        JSON.stringify(users)
-    );
-
-    localStorage.setItem(
-        "login",
-        currentUser.phone
-    );
-
+function normalizePhone(phone) {
+    return phone.replace(/\s+/g, "").trim();
 }
 
 
-/* ==================== LOGIN / SIGNUP SWITCH ==================== */
+// ======================================================
+// SWITCH SIGN UP / LOGIN
+// ======================================================
 
-switchText.onclick = function() {
+switchText.onclick = function () {
 
     if (mode === "signup") {
 
@@ -127,1729 +99,1320 @@ switchText.onclick = function() {
 
         authTitle.innerText = "Login";
 
-        switchText.innerText =
-            "Don't have an account? Sign Up";
-
         nameInput.style.display = "none";
+
+        if (emailInput) {
+            emailInput.style.display = "none";
+        }
+
+        switchText.innerText = "Don't have an account? Sign Up";
+
+        authBtn.innerText = "Login";
 
     } else {
 
         mode = "signup";
 
-        authTitle.innerText = "Sign Up";
-
-        switchText.innerText =
-            "Already have account? Login";
+        authTitle.innerText = "Create Account";
 
         nameInput.style.display = "block";
 
+        if (emailInput) {
+            emailInput.style.display = "block";
+        }
+
+        switchText.innerText = "Already have an account? Login";
+
+        authBtn.innerText = "Sign Up";
     }
-
-    nameInput.value = "";
-
-    phoneInput.value = "";
-
-    passwordInput.value = "";
-
 };
 
 
-/* ==================== LOGIN / SIGNUP ==================== */
+// ======================================================
+// AUTH BUTTON
+// ======================================================
 
-authBtn.onclick = function() {
+authBtn.onclick = async function () {
 
-    const name =
-        nameInput.value.trim();
-
-    const phone =
-        phoneInput.value.trim();
-
-    const pass =
-        passwordInput.value.trim();
-
-
-    if (!phone || !pass) {
-
-        alert(
-            "Enter your phone number and password"
-        );
-
+    if (!firebaseAuth || !db) {
+        alert("Firebase is not connected.");
         return;
-
     }
 
-
-    let users = getUsers();
-
-
-    /* ==================== SIGN UP ==================== */
-
     if (mode === "signup") {
+        await signUpUser();
+    } else {
+        await loginUser();
+    }
+};
 
-        if (!name) {
 
-            alert(
-                "Enter your full name"
-            );
+// ======================================================
+// SIGN UP
+// ======================================================
 
+async function signUpUser() {
+
+    const name = nameInput.value.trim();
+    const email = emailInput.value.trim().toLowerCase();
+    const phone = normalizePhone(phoneInput.value);
+    const password = passwordInput.value;
+
+    if (!name || !email || !phone || !password) {
+        alert("Please fill in all fields.");
+        return;
+    }
+
+    if (password.length < 6) {
+        alert("Password must be at least 6 characters.");
+        return;
+    }
+
+    try {
+
+        // Check whether phone already exists
+        const phoneQuery = query(
+            collection(db, "users"),
+            where("phone", "==", phone)
+        );
+
+        const phoneSnapshot = await getDocs(phoneQuery);
+
+        if (!phoneSnapshot.empty) {
+            alert("This phone number is already registered.");
             return;
-
         }
 
 
-        const existingUser =
-            users.find(function(user) {
-
-                return (
-                    String(user.phone).trim() ===
-                    phone
-                );
-
-            });
-
-
-        if (existingUser) {
-
-            alert(
-                "This account already exists. Please login."
+        // Create Firebase Authentication account
+        const userCredential =
+            await createUserWithEmailAndPassword(
+                firebaseAuth,
+                email,
+                password
             );
 
-            return;
-
-        }
+        const user = userCredential.user;
 
 
-        currentUser = {
+        // Create Firestore user profile
+        const userData = {
+
+            uid: user.uid,
 
             name: name,
 
-            phone: phone,
+            email: email,
 
-            pass: pass,
+            phone: phone,
 
             balance: 2500,
 
             pin: null,
 
-            tx: []
-
+            createdAt: serverTimestamp()
         };
 
 
-        users.push(currentUser);
-
-
-        localStorage.setItem(
-            "users",
-            JSON.stringify(users)
+        await setDoc(
+            doc(db, "users", user.uid),
+            userData
         );
 
 
-        localStorage.setItem(
-            "login",
-            phone
-        );
+        alert("Account created successfully!");
+
+        nameInput.value = "";
+        emailInput.value = "";
+        phoneInput.value = "";
+        passwordInput.value = "";
+
+        currentUser = {
+            uid: user.uid,
+            ...userData
+        };
+
+        openWallet();
+
+    } catch (error) {
+
+        console.error(error);
+
+        if (error.code === "auth/email-already-in-use") {
+
+            alert("This email address is already registered.");
+
+        } else if (error.code === "auth/invalid-email") {
+
+            alert("Please enter a valid email address.");
+
+        } else if (error.code === "auth/weak-password") {
+
+            alert("Password is too weak. Use at least 6 characters.");
+
+        } else {
+
+            alert("Sign up failed: " + error.message);
+        }
+    }
+}
 
 
-        alert(
-            "Account created successfully!"
-        );
+// ======================================================
+// LOGIN
+// ======================================================
+
+async function loginUser() {
+
+    const loginValue = phoneInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!loginValue || !password) {
+        alert("Please enter your Email/Phone Number and Password.");
+        return;
+    }
+
+    try {
+
+        let email = loginValue.toLowerCase();
+
+
+        // If user entered a phone number,
+        // find the corresponding email in Firestore.
+
+        if (!loginValue.includes("@")) {
+
+            const phone = normalizePhone(loginValue);
+
+            const phoneQuery = query(
+                collection(db, "users"),
+                where("phone", "==", phone)
+            );
+
+            const phoneSnapshot = await getDocs(phoneQuery);
+
+            if (phoneSnapshot.empty) {
+                alert("No account was found with this phone number.");
+                return;
+            }
+
+            const userData = phoneSnapshot.docs[0].data();
+
+            email = userData.email;
+        }
+
+
+        // Login using Firebase Authentication
+        const userCredential =
+            await signInWithEmailAndPassword(
+                firebaseAuth,
+                email,
+                password
+            );
+
+        const user = userCredential.user;
+
+
+        // Get wallet information
+        const userDoc =
+            await getDoc(doc(db, "users", user.uid));
+
+        if (!userDoc.exists()) {
+
+            alert("Your wallet profile could not be found.");
+            await signOut(firebaseAuth);
+            return;
+        }
+
+
+        currentUser = {
+
+            uid: user.uid,
+
+            ...userDoc.data()
+        };
 
 
         openWallet();
 
-        return;
+    } catch (error) {
 
+        console.error(error);
+
+        if (
+            error.code === "auth/invalid-credential" ||
+            error.code === "auth/wrong-password" ||
+            error.code === "auth/user-not-found"
+        ) {
+
+            alert("Incorrect Email/Phone Number or Password.");
+
+        } else {
+
+            alert("Login failed: " + error.message);
+        }
     }
-
-
-    /* ==================== LOGIN ==================== */
-
-    const foundUser =
-        users.find(function(user) {
-
-            return (
-
-                String(user.phone).trim() ===
-                phone &&
-
-                String(user.pass) ===
-                pass
-
-            );
-
-        });
-
-
-    if (!foundUser) {
-
-        alert(
-            "Wrong phone number or password"
-        );
-
-        return;
-
-    }
-
-
-    currentUser = foundUser;
-
-
-    currentUser.balance =
-        Number(
-            currentUser.balance || 0
-        );
-
-
-    currentUser.tx =
-        Array.isArray(currentUser.tx)
-            ? currentUser.tx
-            : [];
-
-
-    if (
-        typeof currentUser.pin ===
-        "undefined"
-    ) {
-
-        currentUser.pin = null;
-
-    }
-
-
-    localStorage.setItem(
-        "login",
-        currentUser.phone
-    );
-
-
-    save();
-
-
-    alert(
-        "Login successful!"
-    );
-
-
-    openWallet();
-
-};
-
-
-/* ==================== OPEN WALLET ==================== */
-
-function openWallet() {
-
-    auth.classList.add("hidden");
-
-    wallet.classList.remove("hidden");
-
-    updateUI();
-
 }
 
 
-/* ==================== UPDATE UI ==================== */
+// ======================================================
+// OPEN WALLET
+// ======================================================
+
+function openWallet() {
+
+    auth.style.display = "none";
+
+    wallet.style.display = "block";
+
+    updateUI();
+
+    show("home");
+}
+
+
+// ======================================================
+// UPDATE WALLET UI
+// ======================================================
 
 function updateUI() {
 
-    if (!currentUser) {
-        return;
-    }
+    if (!currentUser) return;
 
 
-    const realBalance =
-        "₦" +
-        Number(
-            currentUser.balance || 0
-        ).toFixed(2);
+    topProfile.innerText =
+        currentUser.name || "User";
 
 
     if (balanceVisible) {
 
         balanceEl.innerText =
-            realBalance;
+            "₦" +
+            Number(currentUser.balance || 0)
+                .toFixed(2);
 
     } else {
 
-        balanceEl.innerText =
-            "₦****";
-
+        balanceEl.innerText = "••••••";
     }
 
 
-    topProfile.innerText =
-        currentUser.name +
-        " • " +
-        currentUser.phone;
+    if (profileInfo) {
 
+        profileInfo.innerHTML = `
+            <p><strong>Name:</strong> ${escapeHTML(currentUser.name || "")}</p>
 
-    document.getElementById(
-        "balanceToggle"
-    ).innerText =
-        balanceVisible
-            ? "👀"
-            : "🙈";
+            <p><strong>Email:</strong> ${escapeHTML(currentUser.email || "")}</p>
 
+            <p><strong>Phone / Account Number:</strong>
+            ${escapeHTML(currentUser.phone || "")}</p>
 
-    updateProfile();
-
+            <p><strong>Balance:</strong>
+            ₦${Number(currentUser.balance || 0).toFixed(2)}</p>
+        `;
+    }
 }
 
 
-/* ==================== SHOW / HIDE BALANCE ==================== */
+// ======================================================
+// ESCAPE HTML
+// ======================================================
+
+function escapeHTML(value) {
+
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+
+// ======================================================
+// BALANCE SHOW / HIDE
+// ======================================================
 
 function toggleBalance() {
 
-    balanceVisible =
-        !balanceVisible;
+    balanceVisible = !balanceVisible;
 
     updateUI();
-
 }
 
 
-/* ==================== SETTINGS ==================== */
+// ======================================================
+// SETTINGS
+// ======================================================
 
 function toggleSettings() {
 
-    settingsMenu.classList.toggle(
-        "hidden"
-    );
+    if (!settingsMenu) return;
 
+    settingsMenu.style.display =
+        settingsMenu.style.display === "block"
+            ? "none"
+            : "block";
 }
 
 
 function closeSettings() {
 
-    settingsMenu.classList.add(
-        "hidden"
-    );
-
+    if (settingsMenu) {
+        settingsMenu.style.display = "none";
+    }
 }
 
 
-/* ==================== SHOW PAGE ==================== */
+// ======================================================
+// PAGE NAVIGATION
+// ======================================================
 
-function show(id) {
+function show(page) {
 
-    const pages = [
+    const sections = document.querySelectorAll(".page");
 
-        "deposit",
-        "send",
-        "airtime",
-        "electricity",
-        "history",
-        "profile"
-
-    ];
-
-
-    pages.forEach(function(page) {
-
-        document
-            .getElementById(page)
-            .classList.add("hidden");
-
+    sections.forEach(section => {
+        section.style.display = "none";
     });
 
 
-    receiptArea.classList.add(
-        "hidden"
-    );
+    const selected = document.getElementById(page);
+
+    if (selected) {
+        selected.style.display = "block";
+    }
 
 
-    document
-        .getElementById(id)
-        .classList.remove("hidden");
+    if (page === "history") {
+        renderHistory();
+    }
+
+
+    if (page === "profile") {
+        updateUI();
+    }
 
 
     closeSettings();
-
-
-    if (id === "history") {
-
-        renderHistory();
-
-    }
-
-
-    if (id === "profile") {
-
-        updateProfile();
-
-    }
-
 }
 
-
-/* ==================== BACK HOME ==================== */
 
 function backHome() {
 
-    const pages = [
-
-        "deposit",
-        "send",
-        "airtime",
-        "electricity",
-        "history",
-        "profile"
-
-    ];
-
-
-    pages.forEach(function(page) {
-
-        document
-            .getElementById(page)
-            .classList.add("hidden");
-
-    });
-
-
-    receiptArea.classList.add(
-        "hidden"
-    );
-
-
-    closeSettings();
-
+    show("home");
 }
 
 
-/* ==================== PROFILE ==================== */
+// ======================================================
+// TRANSACTION PIN
+// ======================================================
 
-function updateProfile() {
+async function requirePin() {
 
-    if (!currentUser) {
-        return;
-    }
-
-
-    profileInfo.innerHTML =
-
-        "<strong>Name:</strong> " +
-        currentUser.name +
-
-        "<br><strong>Account Number:</strong> " +
-        currentUser.phone +
-
-        "<br><strong>Balance:</strong> ₦" +
-        Number(
-            currentUser.balance || 0
-        ).toFixed(2) +
-
-        "<br><strong>Transaction PIN:</strong> " +
-
-        (
-            currentUser.pin
-                ? "Created"
-                : "Not created yet"
-        );
-
-}
+    if (!currentUser) return false;
 
 
-/* ==================== REQUIRE TRANSACTION PIN ==================== */
-
-function requirePin() {
-
-    if (!currentUser) {
-
-        alert(
-            "Please login first."
-        );
-
-        return false;
-
-    }
-
-
-    /* FIRST TRANSACTION */
-
+    // First transaction
     if (!currentUser.pin) {
 
-        let newPin =
-            prompt(
-                "Create your 4-digit transaction PIN"
-            );
-
-
-        if (newPin === null) {
-
-            return false;
-
-        }
-
-
-        newPin =
-            String(newPin).trim();
-
-
-        if (
-            !/^[0-9]{4}$/.test(newPin)
-        ) {
-
-            alert(
-                "PIN must be exactly 4 digits"
-            );
-
-            return false;
-
-        }
-
-
-        let confirmPin =
-            prompt(
-                "Confirm your 4-digit transaction PIN"
-            );
-
-
-        if (confirmPin === null) {
-
-            return false;
-
-        }
-
-
-        confirmPin =
-            String(confirmPin).trim();
-
-
-        if (newPin !== confirmPin) {
-
-            alert(
-                "PINs do not match"
-            );
-
-            return false;
-
-        }
-
-
-        currentUser.pin =
-            newPin;
-
-
-        save();
-
-
-        alert(
-            "Transaction PIN created successfully."
+        const newPin = prompt(
+            "Create your 4-digit transaction PIN:"
         );
 
-    }
+        if (!newPin || !/^\d{4}$/.test(newPin)) {
+
+            alert("PIN must contain exactly 4 digits.");
+
+            return false;
+        }
 
 
-    /* EXISTING PIN */
-
-    let enteredPin =
-        prompt(
-            "Enter your 4-digit transaction PIN"
+        await updateDoc(
+            doc(db, "users", currentUser.uid),
+            {
+                pin: newPin
+            }
         );
 
 
-    if (enteredPin === null) {
+        currentUser.pin = newPin;
 
-        return false;
+        alert("Transaction PIN created successfully.");
 
+        return true;
     }
 
 
-    enteredPin =
-        String(enteredPin).trim();
+    // Existing PIN
+    const enteredPin =
+        prompt("Enter your transaction PIN:");
 
 
-    if (
-        enteredPin !==
-        String(currentUser.pin)
-    ) {
+    if (enteredPin !== currentUser.pin) {
+
+        alert("Incorrect transaction PIN.");
 
         return false;
-
     }
 
 
     return true;
-
 }
 
 
-/* ==================== CHANGE TRANSACTION PIN ==================== */
+// ======================================================
+// CHANGE TRANSACTION PIN
+// ======================================================
 
-function changeTransactionPin() {
+async function changeTransactionPin() {
 
-    closeSettings();
-
-
-    if (!currentUser) {
-
-        alert(
-            "Please login first."
-        );
-
-        return;
-
-    }
-
-
-    if (!currentUser.pin) {
-
-        alert(
-            "You do not have a transaction PIN yet. It will be created when you make your first transaction."
-        );
-
-        return;
-
-    }
+    if (!currentUser) return;
 
 
     const oldPin =
-        prompt(
-            "Enter your current transaction PIN:"
-        );
+        prompt("Enter your current transaction PIN:");
 
+    if (oldPin !== currentUser.pin) {
 
-    if (oldPin === null) {
-        return;
-    }
-
-
-    if (
-        String(oldPin).trim() !==
-        String(currentUser.pin)
-    ) {
-
-        alert(
-            "Incorrect current transaction PIN."
-        );
+        alert("Incorrect current PIN.");
 
         return;
-
     }
 
 
     const newPin =
-        prompt(
-            "Enter your new 4-digit transaction PIN:"
-        );
+        prompt("Enter your new 4-digit PIN:");
 
+    if (!newPin || !/^\d{4}$/.test(newPin)) {
 
-    if (newPin === null) {
-        return;
-    }
-
-
-    const cleanNewPin =
-        String(newPin).trim();
-
-
-    if (
-        !/^[0-9]{4}$/.test(cleanNewPin)
-    ) {
-
-        alert(
-            "PIN must be exactly 4 digits."
-        );
+        alert("PIN must contain exactly 4 digits.");
 
         return;
-
     }
 
 
-    const confirmPin =
-        prompt(
-            "Confirm your new transaction PIN:"
-        );
-
-
-    if (confirmPin === null) {
-        return;
-    }
-
-
-    if (
-        cleanNewPin !==
-        String(confirmPin).trim()
-    ) {
-
-        alert(
-            "PINs do not match."
-        );
-
-        return;
-
-    }
-
-
-    currentUser.pin =
-        cleanNewPin;
-
-
-    save();
-
-
-    alert(
-        "Transaction PIN changed successfully."
-    );
-
-
-    updateProfile();
-
-}
-
-
-/* ==================== CHANGE LOGIN PASSWORD ==================== */
-
-function changeLoginPassword() {
-
-    closeSettings();
-
-
-    if (!currentUser) {
-
-        alert(
-            "Please login first."
-        );
-
-        return;
-
-    }
-
-
-    const oldPass =
-        prompt(
-            "Enter your current login password:"
-        );
-
-
-    if (oldPass === null) {
-        return;
-    }
-
-
-    if (
-        String(oldPass) !==
-        String(currentUser.pass)
-    ) {
-
-        alert(
-            "Incorrect current password."
-        );
-
-        return;
-
-    }
-
-
-    const newPass =
-        prompt(
-            "Enter your new password:"
-        );
-
-
-    if (newPass === null) {
-        return;
-    }
-
-
-    if (
-        String(newPass).trim() === ""
-    ) {
-
-        alert(
-            "Enter a new password."
-        );
-
-        return;
-
-    }
-
-
-    const confirmPass =
-        prompt(
-            "Confirm your new password:"
-        );
-
-
-    if (confirmPass === null) {
-        return;
-    }
-
-
-    if (
-        String(newPass) !==
-        String(confirmPass)
-    ) {
-
-        alert(
-            "Passwords do not match."
-        );
-
-        return;
-
-    }
-
-
-    currentUser.pass =
-        String(newPass);
-
-
-    save();
-
-
-    alert(
-        "Login password changed successfully."
-    );
-
-}
-
-
-/* ==================== ADD MONEY ==================== */
-
-function deposit() {
-
-    if (!currentUser) {
-
-        alert(
-            "Please login first."
-        );
-
-        return;
-
-    }
-
-
-    const sender =
-        document
-            .getElementById("sender")
-            .value.trim();
-
-
-    const amount =
-        Number(
-            document
-                .getElementById("depAmount")
-                .value
-        );
-
-
-    const reference =
-        document
-            .getElementById("reference")
-            .value.trim();
-
-
-    if (!sender) {
-
-        alert(
-            "Enter sender name."
-        );
-
-        return;
-
-    }
-
-
-    if (!amount || amount <= 0) {
-
-        alert(
-            "Enter a valid amount."
-        );
-
-        return;
-
-    }
-
-
-    if (!reference) {
-
-        alert(
-            "Enter payment reference."
-        );
-
-        return;
-
-    }
-
-
-    if (!requirePin()) {
-
-        alert(
-            "Wrong PIN or transaction cancelled."
-        );
-
-        return;
-
-    }
-
-
-    currentUser.balance =
-        Number(currentUser.balance || 0) +
-        amount;
-
-
-    const tx = {
-
-        type: "Deposit",
-
-        amount: amount,
-
-        sender: sender,
-
-        reference: reference,
-
-        date: new Date().toLocaleString(),
-
-        status: "Successful"
-
-    };
-
-
-    currentUser.tx.unshift(tx);
-
-
-    save();
-
-
-    document.getElementById(
-        "sender"
-    ).value = "";
-
-    document.getElementById(
-        "depAmount"
-    ).value = "";
-
-    document.getElementById(
-        "reference"
-    ).value = "";
-
-
-    updateUI();
-
-
-    alert(
-        "Money added successfully!"
-    );
-
-
-    currentReceipt = tx;
-
-
-    show("history");
-
-    renderReceipt(tx);
-
-}
-
-
-/* ==================== SEND MONEY ==================== */
-
-function sendMoney() {
-
-    if (!currentUser) {
-
-        alert(
-            "Please login first."
-        );
-
-        return;
-
-    }
-
-
-    const bank =
-        document
-            .getElementById("bankSelect")
-            .value;
-
-
-    const toPhone =
-        document
-            .getElementById("toPhone")
-            .value.trim();
-
-
-    const amount =
-        Number(
-            document
-                .getElementById("amount")
-                .value
-        );
-
-
-    if (!bank) {
-
-        alert(
-            "Select a bank."
-        );
-
-        return;
-
-    }
-
-
-    if (!toPhone) {
-
-        alert(
-            "Enter receiver account number."
-        );
-
-        return;
-
-    }
-
-
-    if (!amount || amount <= 0) {
-
-        alert(
-            "Enter a valid amount."
-        );
-
-        return;
-
-    }
-
-
-    if (
-        amount >
-        Number(currentUser.balance)
-    ) {
-
-        alert(
-            "Insufficient balance."
-        );
-
-        return;
-
-    }
-
-
-    if (!requirePin()) {
-
-        alert(
-            "Wrong PIN or transaction cancelled."
-        );
-
-        return;
-
-    }
-
-
-    let users =
-        getUsers();
-
-
-    const receiver =
-        users.find(function(user) {
-
-            return (
-                String(user.phone).trim() ===
-                String(toPhone).trim()
-            );
-
-        });
-
-
-    if (!receiver) {
-
-        alert(
-            "Receiver account was not found. The receiver must first create an ARH Wallet account."
-        );
-
-        return;
-
-    }
-
-
-    if (
-        String(receiver.phone) ===
-        String(currentUser.phone)
-    ) {
-
-        alert(
-            "You cannot send money to yourself."
-        );
-
-        return;
-
-    }
-
-
-    currentUser.balance =
-        Number(currentUser.balance) -
-        amount;
-
-
-    receiver.balance =
-        Number(receiver.balance || 0) +
-        amount;
-
-
-    const now =
-        new Date().toLocaleString();
-
-
-    const senderTx = {
-
-        type: "Send Money",
-
-        amount: amount,
-
-        bank: bank,
-
-        receiver: receiver.phone,
-
-        date: now,
-
-        status: "Successful"
-
-    };
-
-
-    const receiverTx = {
-
-        type: "Received Money",
-
-        amount: amount,
-
-        sender: currentUser.phone,
-
-        bank: bank,
-
-        date: now,
-
-        status: "Successful"
-
-    };
-
-
-    currentUser.tx.unshift(
-        senderTx
-    );
-
-
-    if (!Array.isArray(receiver.tx)) {
-
-        receiver.tx = [];
-
-    }
-
-
-    receiver.tx.unshift(
-        receiverTx
-    );
-
-
-    users =
-        users.map(function(user) {
-
-            if (
-                String(user.phone) ===
-                String(currentUser.phone)
-            ) {
-
-                return currentUser;
-
-            }
-
-
-            if (
-                String(user.phone) ===
-                String(receiver.phone)
-            ) {
-
-                return receiver;
-
-            }
-
-
-            return user;
-
-        });
-
-
-    localStorage.setItem(
-        "users",
-        JSON.stringify(users)
-    );
-
-
-    localStorage.setItem(
-        "login",
-        currentUser.phone
-    );
-
-
-    document.getElementById(
-        "toPhone"
-    ).value = "";
-
-    document.getElementById(
-        "amount"
-    ).value = "";
-
-
-    updateUI();
-
-
-    currentReceipt =
-        senderTx;
-
-
-    alert(
-        "Money sent successfully!"
-    );
-
-
-    show("history");
-
-    renderReceipt(senderTx);
-
-}
-
-
-/* ==================== BUY AIRTIME ==================== */
-
-function buyAirtime() {
-
-    if (!currentUser) {
-
-        alert(
-            "Please login first."
-        );
-
-        return;
-
-    }
-
-
-    const network =
-        document
-            .getElementById("network")
-            .value;
-
-
-    const phone =
-        document
-            .getElementById("airtimePhone")
-            .value.trim();
-
-
-    const amount =
-        Number(
-            document
-                .getElementById("airtimeAmount")
-                .value
-        );
-
-
-    if (!network) {
-
-        alert(
-            "Select a network."
-        );
-
-        return;
-
-    }
-
-
-    if (!phone) {
-
-        alert(
-            "Enter phone number."
-        );
-
-        return;
-
-    }
-
-
-    if (!amount || amount <= 0) {
-
-        alert(
-            "Enter a valid amount."
-        );
-
-        return;
-
-    }
-
-
-    if (
-        amount >
-        Number(currentUser.balance)
-    ) {
-
-        alert(
-            "Insufficient balance."
-        );
-
-        return;
-
-    }
-
-
-    if (!requirePin()) {
-
-        alert(
-            "Wrong PIN or transaction cancelled."
-        );
-
-        return;
-
-    }
-
-
-    currentUser.balance =
-        Number(currentUser.balance) -
-        amount;
-
-
-    const tx = {
-
-        type: "Airtime",
-
-        network: network,
-
-        phone: phone,
-
-        amount: amount,
-
-        date: new Date().toLocaleString(),
-
-        status: "Successful"
-
-    };
-
-
-    currentUser.tx.unshift(tx);
-
-
-    save();
-
-
-    document.getElementById(
-        "network"
-    ).value = "";
-
-    document.getElementById(
-        "airtimePhone"
-    ).value = "";
-
-    document.getElementById(
-        "airtimeAmount"
-    ).value = "";
-
-
-    updateUI();
-
-
-    alert(
-        "Airtime recharge successful!"
-    );
-
-
-    currentReceipt = tx;
-
-
-    show("history");
-
-    renderReceipt(tx);
-
-}
-
-
-/* ==================== ELECTRICITY / TV ==================== */
-
-function payBill() {
-
-    if (!currentUser) {
-
-        alert(
-            "Please login first."
-        );
-
-        return;
-
-    }
-
-
-    const billType =
-        document
-            .getElementById("billType")
-            .value;
-
-
-    const meter =
-        document
-            .getElementById("meter")
-            .value.trim();
-
-
-    const amount =
-        Number(
-            document
-                .getElementById("billAmount")
-                .value
-        );
-
-
-    if (!billType) {
-
-        alert(
-            "Select a service."
-        );
-
-        return;
-
-    }
-
-
-    if (!meter) {
-
-        alert(
-            "Enter meter or smart card number."
-        );
-
-        return;
-
-    }
-
-
-    if (!amount || amount <= 0) {
-
-        alert(
-            "Enter a valid amount."
-        );
-
-        return;
-
-    }
-
-
-    if (
-        amount >
-        Number(currentUser.balance)
-    ) {
-
-        alert(
-            "Insufficient balance."
-        );
-
-        return;
-
-    }
-
-
-    if (!requirePin()) {
-
-        alert(
-            "Wrong PIN or transaction cancelled."
-        );
-
-        return;
-
-    }
-
-
-    currentUser.balance =
-        Number(currentUser.balance) -
-        amount;
-
-
-    const tx = {
-
-        type: billType,
-
-        account: meter,
-
-        amount: amount,
-
-        date: new Date().toLocaleString(),
-
-        status: "Successful"
-
-    };
-
-
-    currentUser.tx.unshift(tx);
-
-
-    save();
-
-
-    document.getElementById(
-        "billType"
-    ).value = "";
-
-    document.getElementById(
-        "meter"
-    ).value = "";
-
-    document.getElementById(
-        "billAmount"
-    ).value = "";
-
-
-    updateUI();
-
-
-    alert(
-        billType +
-        " payment successful!"
-    );
-
-
-    currentReceipt = tx;
-
-
-    show("history");
-
-    renderReceipt(tx);
-
-}
-
-
-/* ==================== HISTORY ==================== */
-
-function renderHistory() {
-
-    txList.innerHTML = "";
-
-
-    if (
-        !currentUser ||
-        !Array.isArray(currentUser.tx)
-    ) {
-
-        txList.innerHTML =
-            "<p>No transactions yet.</p>";
-
-        return;
-
-    }
-
-
-    if (currentUser.tx.length === 0) {
-
-        txList.innerHTML =
-            "<p>No transactions yet.</p>";
-
-        return;
-
-    }
-
-
-    currentUser.tx.forEach(
-        function(tx) {
-
-            const div =
-                document.createElement("div");
-
-
-            div.className = "tx";
-
-
-            div.innerHTML =
-
-                "<strong>" +
-                tx.type +
-                "</strong>" +
-
-                "<br>Amount: ₦" +
-                Number(tx.amount || 0)
-                    .toFixed(2) +
-
-                "<br>Status: " +
-                (tx.status || "Successful") +
-
-                "<br>" +
-                tx.date;
-
-
-            div.onclick =
-                function() {
-
-                    currentReceipt =
-                        tx;
-
-                    renderReceipt(tx);
-
-                };
-
-
-            txList.appendChild(div);
-
+    await updateDoc(
+        doc(db, "users", currentUser.uid),
+        {
+            pin: newPin
         }
     );
 
+
+    currentUser.pin = newPin;
+
+    alert("Transaction PIN changed successfully.");
 }
 
 
-/* ==================== RECEIPT ==================== */
+// ======================================================
+// CHANGE LOGIN PASSWORD
+// ======================================================
 
-function renderReceipt(tx) {
+async function changeLoginPassword() {
 
-    if (!tx) {
+    if (!currentUser) return;
+
+
+    const oldPassword =
+        prompt("Enter your current password:");
+
+    if (!oldPassword) return;
+
+
+    const newPassword =
+        prompt("Enter your new password:");
+
+    if (!newPassword || newPassword.length < 6) {
+
+        alert("New password must be at least 6 characters.");
+
         return;
     }
 
 
-    let text =
-        "========== ARH WALLET ==========\n";
+    try {
+
+        const credential =
+            EmailAuthProvider.credential(
+                currentUser.email,
+                oldPassword
+            );
 
 
-    text +=
-        "Transaction Receipt\n";
+        await reauthenticateWithCredential(
+            firebaseAuth.currentUser,
+            credential
+        );
 
 
-    text +=
-        "--------------------------------\n";
+        await updatePassword(
+            firebaseAuth.currentUser,
+            newPassword
+        );
 
 
-    text +=
-        "Transaction: " +
-        (tx.type || "") +
-        "\n";
+        alert("Login password changed successfully.");
 
+    } catch (error) {
 
-    text +=
-        "Amount: ₦" +
-        Number(tx.amount || 0)
-            .toFixed(2) +
-        "\n";
+        console.error(error);
 
-
-    if (tx.bank) {
-
-        text +=
-            "Bank: " +
-            tx.bank +
-            "\n";
-
+        alert(
+            "Password change failed: " +
+            error.message
+        );
     }
-
-
-    if (tx.receiver) {
-
-        text +=
-            "Receiver: " +
-            tx.receiver +
-            "\n";
-
-    }
-
-
-    if (tx.sender) {
-
-        text +=
-            "Sender: " +
-            tx.sender +
-            "\n";
-
-    }
-
-
-    if (tx.network) {
-
-        text +=
-            "Network: " +
-            tx.network +
-            "\n";
-
-    }
-
-
-    if (tx.phone) {
-
-        text +=
-            "Phone: " +
-            tx.phone +
-            "\n";
-
-    }
-
-
-    if (tx.account) {
-
-        text +=
-            "Account/Meter: " +
-            tx.account +
-            "\n";
-
-    }
-
-
-    if (tx.reference) {
-
-        text +=
-            "Reference: " +
-            tx.reference +
-            "\n";
-
-    }
-
-
-    text +=
-        "Status: " +
-        (tx.status || "Successful") +
-        "\n";
-
-
-    text +=
-        "Date: " +
-        (tx.date || "") +
-        "\n";
-
-
-    text +=
-        "--------------------------------\n";
-
-
-    text +=
-        "ARH Wallet\n";
-
-
-    text +=
-        "Thank you for using ARH Wallet.";
-
-
-    receiptText.innerText =
-        text;
-
-
-    receiptArea.classList.remove(
-        "hidden"
-    );
-
 }
 
 
-/* ==================== DOWNLOAD RECEIPT ==================== */
+// ======================================================
+// ADD MONEY
+// ======================================================
+
+async function deposit() {
+
+    if (!currentUser) return;
+
+
+    const sender =
+        document.getElementById("depositSender")?.value.trim();
+
+    const amount =
+        Number(
+            document.getElementById("depositAmount")?.value
+        );
+
+    const reference =
+        document.getElementById("depositReference")?.value.trim();
+
+
+    if (!sender || !amount || amount <= 0) {
+
+        alert("Please enter the sender and a valid amount.");
+
+        return;
+    }
+
+
+    try {
+
+        const newBalance =
+            Number(currentUser.balance || 0) + amount;
+
+
+        const transaction = {
+
+            type: "Deposit",
+
+            amount: amount,
+
+            sender: sender,
+
+            reference: reference || "N/A",
+
+            status: "Successful",
+
+            createdAt: serverTimestamp()
+        };
+
+
+        await updateDoc(
+            doc(db, "users", currentUser.uid),
+            {
+                balance: newBalance
+            }
+        );
+
+
+        await addDoc(
+            collection(
+                db,
+                "users",
+                currentUser.uid,
+                "transactions"
+            ),
+            transaction
+        );
+
+
+        currentUser.balance = newBalance;
+
+        updateUI();
+
+        alert(
+            "₦" +
+            amount.toFixed(2) +
+            " added successfully."
+        );
+
+
+        if (document.getElementById("depositSender")) {
+            document.getElementById("depositSender").value = "";
+        }
+
+        if (document.getElementById("depositAmount")) {
+            document.getElementById("depositAmount").value = "";
+        }
+
+        if (document.getElementById("depositReference")) {
+            document.getElementById("depositReference").value = "";
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert("Deposit failed: " + error.message);
+    }
+}
+
+
+// ======================================================
+// SEND MONEY
+// ======================================================
+
+async function sendMoney() {
+
+    if (!currentUser) return;
+
+
+    const allowed =
+        await requirePin();
+
+    if (!allowed) return;
+
+
+    const receiverPhone =
+        document.getElementById("receiverPhone")?.value.trim();
+
+    const amount =
+        Number(
+            document.getElementById("sendAmount")?.value
+        );
+
+
+    if (!receiverPhone || !amount || amount <= 0) {
+
+        alert("Enter the receiver phone number and amount.");
+
+        return;
+    }
+
+
+    if (amount > Number(currentUser.balance || 0)) {
+
+        alert("Insufficient balance.");
+
+        return;
+    }
+
+
+    const phone =
+        normalizePhone(receiverPhone);
+
+
+    try {
+
+        // Find receiver
+        const receiverQuery =
+            query(
+                collection(db, "users"),
+                where("phone", "==", phone)
+            );
+
+
+        const receiverSnapshot =
+            await getDocs(receiverQuery);
+
+
+        if (receiverSnapshot.empty) {
+
+            alert("Receiver account was not found.");
+
+            return;
+        }
+
+
+        const receiverDoc =
+            receiverSnapshot.docs[0];
+
+
+        const receiverId =
+            receiverDoc.id;
+
+
+        if (receiverId === currentUser.uid) {
+
+            alert("You cannot send money to yourself.");
+
+            return;
+        }
+
+
+        const senderRef =
+            doc(db, "users", currentUser.uid);
+
+        const receiverRef =
+            doc(db, "users", receiverId);
+
+
+        const senderTxRef =
+            doc(
+                collection(
+                    db,
+                    "users",
+                    currentUser.uid,
+                    "transactions"
+                )
+            );
+
+
+        const receiverTxRef =
+            doc(
+                collection(
+                    db,
+                    "users",
+                    receiverId,
+                    "transactions"
+                )
+            );
+
+
+        const senderSnapshot =
+            await getDoc(senderRef);
+
+        const receiverSnapshot2 =
+            await getDoc(receiverRef);
+
+
+        if (!senderSnapshot.exists() ||
+            !receiverSnapshot2.exists()) {
+
+            alert("Unable to complete transaction.");
+
+            return;
+        }
+
+
+        const senderData =
+            senderSnapshot.data();
+
+        const receiverData =
+            receiverSnapshot2.data();
+
+
+        const senderBalance =
+            Number(senderData.balance || 0);
+
+        const receiverBalance =
+            Number(receiverData.balance || 0);
+
+
+        if (senderBalance < amount) {
+
+            alert("Insufficient balance.");
+
+            return;
+        }
+
+
+        const newSenderBalance =
+            senderBalance - amount;
+
+        const newReceiverBalance =
+            receiverBalance + amount;
+
+
+        const senderTransaction = {
+
+            type: "Transfer",
+
+            direction: "Sent",
+
+            amount: amount,
+
+            receiver:
+                receiverData.name || "User",
+
+            receiverPhone:
+                receiverData.phone || phone,
+
+            status: "Successful",
+
+            createdAt: serverTimestamp()
+        };
+
+
+        const receiverTransaction = {
+
+            type: "Transfer",
+
+            direction: "Received",
+
+            amount: amount,
+
+            sender:
+                currentUser.name || "User",
+
+            senderPhone:
+                currentUser.phone || "",
+
+            status: "Successful",
+
+            createdAt: serverTimestamp()
+        };
+
+
+        // Atomic Firestore transaction
+        await runTransaction(
+            db,
+            async transaction => {
+
+                transaction.update(
+                    senderRef,
+                    {
+                        balance: newSenderBalance
+                    }
+                );
+
+
+                transaction.update(
+                    receiverRef,
+                    {
+                        balance: newReceiverBalance
+                    }
+                );
+
+
+                transaction.set(
+                    senderTxRef,
+                    senderTransaction
+                );
+
+
+                transaction.set(
+                    receiverTxRef,
+                    receiverTransaction
+                );
+            }
+        );
+
+
+        currentUser.balance =
+            newSenderBalance;
+
+
+        updateUI();
+
+
+        alert(
+            "₦" +
+            amount.toFixed(2) +
+            " sent successfully to " +
+            (receiverData.name || "user") +
+            "."
+        );
+
+
+        if (document.getElementById("receiverPhone")) {
+            document.getElementById("receiverPhone").value = "";
+        }
+
+        if (document.getElementById("sendAmount")) {
+            document.getElementById("sendAmount").value = "";
+        }
+
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert(
+            "Transfer failed: " +
+            error.message
+        );
+    }
+}
+
+
+// ======================================================
+// BUY AIRTIME
+// ======================================================
+
+async function buyAirtime() {
+
+    if (!currentUser) return;
+
+
+    const allowed =
+        await requirePin();
+
+    if (!allowed) return;
+
+
+    const network =
+        document.getElementById("network")?.value;
+
+    const phone =
+        document.getElementById("airtimePhone")?.value.trim();
+
+    const amount =
+        Number(
+            document.getElementById("airtimeAmount")?.value
+        );
+
+
+    if (!network || !phone || !amount || amount <= 0) {
+
+        alert("Please complete all airtime fields.");
+
+        return;
+    }
+
+
+    if (amount > Number(currentUser.balance || 0)) {
+
+        alert("Insufficient balance.");
+
+        return;
+    }
+
+
+    try {
+
+        const newBalance =
+            Number(currentUser.balance) - amount;
+
+
+        await updateDoc(
+            doc(db, "users", currentUser.uid),
+            {
+                balance: newBalance
+            }
+        );
+
+
+        await addDoc(
+            collection(
+                db,
+                "users",
+                currentUser.uid,
+                "transactions"
+            ),
+            {
+                type: "Airtime",
+
+                network: network,
+
+                phone: phone,
+
+                amount: amount,
+
+                status: "Successful",
+
+                createdAt: serverTimestamp()
+            }
+        );
+
+
+        currentUser.balance =
+            newBalance;
+
+
+        updateUI();
+
+
+        alert(
+            "Airtime purchase successful."
+        );
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert(
+            "Airtime purchase failed: " +
+            error.message
+        );
+    }
+}
+
+
+// ======================================================
+// PAY ELECTRICITY / TV BILL
+// ======================================================
+
+async function payBill() {
+
+    if (!currentUser) return;
+
+
+    const allowed =
+        await requirePin();
+
+    if (!allowed) return;
+
+
+    const service =
+        document.getElementById("billService")?.value;
+
+    const customer =
+        document.getElementById("customerNumber")?.value.trim();
+
+    const amount =
+        Number(
+            document.getElementById("billAmount")?.value
+        );
+
+
+    if (!service || !customer || !amount || amount <= 0) {
+
+        alert("Please complete all bill fields.");
+
+        return;
+    }
+
+
+    if (amount > Number(currentUser.balance || 0)) {
+
+        alert("Insufficient balance.");
+
+        return;
+    }
+
+
+    try {
+
+        const newBalance =
+            Number(currentUser.balance) - amount;
+
+
+        await updateDoc(
+            doc(db, "users", currentUser.uid),
+            {
+                balance: newBalance
+            }
+        );
+
+
+        await addDoc(
+            collection(
+                db,
+                "users",
+                currentUser.uid,
+                "transactions"
+            ),
+            {
+
+                type: service,
+
+                customer: customer,
+
+                amount: amount,
+
+                status: "Successful",
+
+                createdAt: serverTimestamp()
+            }
+        );
+
+
+        currentUser.balance =
+            newBalance;
+
+
+        updateUI();
+
+
+        alert(
+            "Payment successful."
+        );
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert(
+            "Payment failed: " +
+            error.message
+        );
+    }
+}
+
+
+// ======================================================
+// TRANSACTION HISTORY
+// ======================================================
+
+async function renderHistory() {
+
+    if (!currentUser || !txList) return;
+
+
+    txList.innerHTML =
+        "<p>Loading transactions...</p>";
+
+
+    try {
+
+        const transactionsQuery =
+            query(
+                collection(
+                    db,
+                    "users",
+                    currentUser.uid,
+                    "transactions"
+                ),
+                orderBy("createdAt", "desc")
+            );
+
+
+        const snapshot =
+            await getDocs(transactionsQuery);
+
+
+        txList.innerHTML = "";
+
+
+        if (snapshot.empty) {
+
+            txList.innerHTML =
+                "<p>No transactions yet.</p>";
+
+            return;
+        }
+
+
+        snapshot.forEach(docSnapshot => {
+
+            const tx =
+                docSnapshot.data();
+
+
+            const item =
+                document.createElement("div");
+
+
+            item.className =
+                "transaction-item";
+
+
+            let date = "";
+
+            if (tx.createdAt) {
+
+                if (typeof tx.createdAt.toDate === "function") {
+
+                    date =
+                        tx.createdAt.toDate().toLocaleString();
+
+                } else {
+
+                    date =
+                        new Date().toLocaleString();
+                }
+            }
+
+
+            item.innerHTML = `
+
+                <strong>
+                    ${escapeHTML(tx.type || "Transaction")}
+                </strong>
+
+                <br>
+
+                Amount:
+                ₦${Number(tx.amount || 0).toFixed(2)}
+
+                <br>
+
+                Status:
+                ${escapeHTML(tx.status || "Pending")}
+
+                <br>
+
+                ${date ? `Date: ${date}` : ""}
+
+            `;
+
+
+            txList.appendChild(item);
+        });
+
+
+    } catch (error) {
+
+        console.error(error);
+
+        txList.innerHTML =
+            "<p>Unable to load transaction history.</p>";
+    }
+}
+
+
+// ======================================================
+// RECEIPT
+// ======================================================
+
+function renderReceipt(transaction) {
+
+    currentReceipt = transaction;
+
+
+    if (!receiptArea || !receiptText) return;
+
+
+    receiptArea.style.display =
+        "block";
+
+
+    receiptText.innerText = `
+
+ARH WALLET
+------------------------
+
+Transaction: ${transaction.type || "Transaction"}
+
+Amount: ₦${Number(transaction.amount || 0).toFixed(2)}
+
+Status: ${transaction.status || "Successful"}
+
+Name: ${currentUser?.name || ""}
+
+Account: ${currentUser?.phone || ""}
+
+Date: ${new Date().toLocaleString()}
+
+------------------------
+Thank you for using ARH Wallet.
+`;
+}
+
+
+// ======================================================
+// DOWNLOAD RECEIPT
+// ======================================================
 
 function downloadReceipt() {
 
     if (!currentReceipt) {
 
-        alert(
-            "Select a transaction first."
-        );
+        alert("No receipt available.");
 
         return;
-
     }
 
 
-    const content =
-        receiptText.innerText;
+    const text =
+        receiptText?.innerText || "";
 
 
     const blob =
         new Blob(
-            [content],
+            [text],
             {
                 type: "text/plain"
             }
@@ -1860,157 +1423,161 @@ function downloadReceipt() {
         URL.createObjectURL(blob);
 
 
-    const a =
+    const link =
         document.createElement("a");
 
 
-    a.href = url;
+    link.href = url;
 
-
-    a.download =
+    link.download =
         "ARH-Wallet-Receipt.txt";
 
 
-    document.body.appendChild(a);
-
-
-    a.click();
-
-
-    document.body.removeChild(a);
+    link.click();
 
 
     URL.revokeObjectURL(url);
-
 }
 
 
-/* ==================== LOGOUT ==================== */
+// ======================================================
+// LOGOUT
+// ======================================================
 
-function logout() {
+async function logout() {
 
-    const confirmLogout =
-        confirm(
-            "Are you sure you want to logout?"
+    try {
+
+        await signOut(firebaseAuth);
+
+        currentUser = null;
+
+        wallet.style.display = "none";
+
+        auth.style.display = "block";
+
+        mode = "login";
+
+        authTitle.innerText = "Login";
+
+        nameInput.style.display = "none";
+
+        if (emailInput) {
+            emailInput.style.display = "none";
+        }
+
+        switchText.innerText =
+            "Don't have an account? Sign Up";
+
+        authBtn.innerText = "Login";
+
+        phoneInput.value = "";
+
+        passwordInput.value = "";
+
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert(
+            "Logout failed: " +
+            error.message
         );
-
-
-    if (!confirmLogout) {
-        return;
     }
-
-
-    localStorage.removeItem(
-        "login"
-    );
-
-
-    currentUser = null;
-
-
-    wallet.classList.add(
-        "hidden"
-    );
-
-
-    auth.classList.remove(
-        "hidden"
-    );
-
-
-    mode = "login";
-
-
-    authTitle.innerText =
-        "Login";
-
-
-    switchText.innerText =
-        "Don't have an account? Sign Up";
-
-
-    nameInput.style.display =
-        "none";
-
-
-    nameInput.value = "";
-
-    phoneInput.value = "";
-
-    passwordInput.value = "";
-
-
-    closeSettings();
-
 }
 
 
-/* ==================== AUTOMATIC LOGIN ==================== */
+// ======================================================
+// FIREBASE AUTO LOGIN
+// ======================================================
 
-window.onload = function() {
+onAuthStateChanged(
+    firebaseAuth,
+    async user => {
 
-    const savedPhone =
-        localStorage.getItem("login");
+        if (!user) {
 
+            currentUser = null;
 
-    if (!savedPhone) {
+            wallet.style.display = "none";
 
-        return;
+            auth.style.display = "block";
 
-    }
-
-
-    const users =
-        getUsers();
-
-
-    const savedUser =
-        users.find(function(user) {
-
-            return (
-                String(user.phone).trim() ===
-                String(savedPhone).trim()
-            );
-
-        });
-
-
-    if (savedUser) {
-
-        currentUser =
-            savedUser;
-
-
-        currentUser.balance =
-            Number(
-                currentUser.balance || 0
-            );
-
-
-        currentUser.tx =
-            Array.isArray(currentUser.tx)
-                ? currentUser.tx
-                : [];
-
-
-        if (
-            typeof currentUser.pin ===
-            "undefined"
-        ) {
-
-            currentUser.pin = null;
-
+            return;
         }
 
 
-        openWallet();
+        try {
 
-    } else {
+            const userDoc =
+                await getDoc(
+                    doc(db, "users", user.uid)
+                );
 
-        localStorage.removeItem(
-            "login"
-        );
 
+            if (!userDoc.exists()) {
+
+                await signOut(firebaseAuth);
+
+                return;
+            }
+
+
+            currentUser = {
+
+                uid: user.uid,
+
+                ...userDoc.data()
+            };
+
+
+            openWallet();
+
+
+        } catch (error) {
+
+            console.error(
+                "Could not restore wallet:",
+                error
+            );
+        }
     }
+);
 
-};
+
+// ======================================================
+// MAKE FUNCTIONS AVAILABLE TO YOUR HTML onclick=""
+// ======================================================
+
+window.toggleBalance = toggleBalance;
+
+window.toggleSettings = toggleSettings;
+
+window.closeSettings = closeSettings;
+
+window.show = show;
+
+window.backHome = backHome;
+
+window.changeTransactionPin =
+    changeTransactionPin;
+
+window.changeLoginPassword =
+    changeLoginPassword;
+
+window.deposit = deposit;
+
+window.sendMoney = sendMoney;
+
+window.buyAirtime = buyAirtime;
+
+window.payBill = payBill;
+
+window.renderHistory = renderHistory;
+
+window.renderReceipt = renderReceipt;
+
+window.downloadReceipt = downloadReceipt;
+
+window.logout = logout;
