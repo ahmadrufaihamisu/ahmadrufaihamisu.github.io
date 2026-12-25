@@ -461,7 +461,6 @@
     </div>
 
 <!-- FIREBASE + JAVASCRIPT -->
-
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
     import { getAuth } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
@@ -469,16 +468,11 @@
 
     import { firebaseConfig } from "./firebase-config.js";
 
-    // Initialize Firebase
     const app = initializeApp(firebaseConfig);
 
-    // Firebase Authentication
     const auth = getAuth(app);
-
-    // Firestore Database
     const db = getFirestore(app);
 
-    // Make Firebase available to script.js
     window.firebaseApp = app;
     window.firebaseAuth = auth;
     window.firebaseDB = db;
@@ -486,7 +480,7 @@
     console.log("Firebase connected successfully!");
 </script>
 
-    <script type="module" src="script.js"></script>
+<script type="module" src="script.js"></script>
 
 </body>
 </html>
