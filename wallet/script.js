@@ -494,13 +494,16 @@ function openWallet() {
 
     auth.style.display = "none";
 
+    // Remove the hidden class from the wallet
+    wallet.classList.remove("hidden");
+
+    // Show the wallet
     wallet.style.display = "block";
 
     updateUI();
 
     show("home");
 }
-
 
 /* =====================================================
    UPDATE UI
@@ -2039,19 +2042,18 @@ async function logout() {
 onAuthStateChanged(
     authService,
     async user => {
+if (!user) {
 
-        if (!user) {
+    currentUser = null;
 
-            currentUser = null;
+    wallet.classList.add("hidden");
 
-            wallet.style.display =
-                "none";
+    wallet.style.display = "none";
 
-            auth.style.display =
-                "block";
+    auth.style.display = "block";
 
-            return;
-        }
+    return;
+}
 
 
         try {
