@@ -2007,13 +2007,13 @@ async function logout() {
 
         console.error(error);
 
-        alert(
+                alert(
             "Logout failed: " +
             error.message
         );
     }
 }
-
+            
 
 /* =====================================================
    FIREBASE AUTO LOGIN
@@ -2022,19 +2022,18 @@ async function logout() {
 onAuthStateChanged(
     authService,
     async user => {
-if (!user) {
 
-    currentUser = null;
+        if (!user) {
 
-    wallet.classList.add("hidden");
+            currentUser = null;
 
-    wallet.style.display = "none";
+            wallet.classList.add("hidden");
+            wallet.style.display = "none";
 
-    auth.style.display = "block";
+            auth.style.display = "block";
 
-    return;
-}
-
+            return;
+        }
 
         try {
 
@@ -2047,7 +2046,6 @@ if (!user) {
                     )
                 );
 
-
             if (!userDoc.exists()) {
 
                 await signOut(
@@ -2057,7 +2055,6 @@ if (!user) {
                 return;
             }
 
-
             currentUser = {
 
                 uid: user.uid,
@@ -2065,9 +2062,7 @@ if (!user) {
                 ...userDoc.data()
             };
 
-
             openWallet();
-
 
         } catch (error) {
 
@@ -2078,7 +2073,6 @@ if (!user) {
         }
     }
 );
-
 
 /* =====================================================
    MAKE FUNCTIONS AVAILABLE TO HTML
