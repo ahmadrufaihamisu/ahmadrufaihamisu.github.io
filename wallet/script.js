@@ -608,75 +608,55 @@ function closeSettings() {
 /* =====================================================
    PAGE NAVIGATION
    ===================================================== */
-
 function show(page) {
 
-    const pages =
-        document.querySelectorAll(
-            "#wallet > .card"
-        );
+    const pages = document.querySelectorAll("#wallet > .card");
 
-
+    // Hide all wallet pages
     pages.forEach(section => {
-
-        section.style.display =
-            "none";
+        section.classList.add("hidden");
+        section.style.display = "none";
     });
 
-
-    /*
-       Keep the main wallet menu visible
-       when showing home.
-    */
-
+    // HOME
     if (page === "home") {
 
-        const cards =
-            document.querySelectorAll(
-                "#wallet > .card"
-            );
-
-
-        if (cards[0]) {
-            cards[0].style.display = "block";
+        // Show Balance card
+        if (pages[0]) {
+            pages[0].classList.remove("hidden");
+            pages[0].style.display = "block";
         }
 
-
-        if (cards[1]) {
-            cards[1].style.display = "block";
+        // Show Main Menu card
+        if (pages[1]) {
+            pages[1].classList.remove("hidden");
+            pages[1].style.display = "block";
         }
 
-
+        closeSettings();
         return;
     }
 
-
-    const selected =
-        document.getElementById(page);
-
+    // Show selected page
+    const selected = document.getElementById(page);
 
     if (selected) {
-
-        selected.style.display =
-            "block";
+        selected.classList.remove("hidden");
+        selected.style.display = "block";
     }
 
-
+    // Transaction history
     if (page === "history") {
-
         renderHistory();
     }
 
-
+    // Profile
     if (page === "profile") {
-
         updateUI();
     }
 
-
     closeSettings();
 }
-
 
 function backHome() {
 
