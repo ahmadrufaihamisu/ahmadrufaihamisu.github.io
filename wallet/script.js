@@ -274,7 +274,14 @@ async function signUpUser() {
             doc(db, "users", user.uid),
             userData
         );
-
+        /* Save phone lookup */
+await setDoc(
+    doc(db, "phoneLookup", phone),
+    {
+        uid: user.uid,
+        email: email
+    }
+);
 
         currentUser = {
 
